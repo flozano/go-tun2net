@@ -90,7 +90,7 @@ func TestApplyPushReplyUpdatesNICAddress(t *testing.T) {
 	addrs := n.stack.NICInfo()[nicID].ProtocolAddresses
 	var haveNew, haveOld bool
 	for _, a := range addrs {
-		switch a.AddressWithPrefix.Address.String() {
+		switch a.AddressWithPrefix.Addr().String() {
 		case "10.0.0.99":
 			haveNew = true
 		case "10.0.0.5":
@@ -185,7 +185,7 @@ func TestApplyPushReplyInstallsIPv6Address(t *testing.T) {
 	addrs := n.stack.NICInfo()[nicID].ProtocolAddresses
 	var v6 *tcpip.AddressWithPrefix
 	for i, a := range addrs {
-		if a.Protocol == ipv6.ProtocolNumber && a.AddressWithPrefix.Address.String() == "2001:db8:abcd::7" {
+		if a.Protocol == ipv6.ProtocolNumber && a.AddressWithPrefix.Addr().String() == "2001:db8:abcd::7" {
 			v6 = &addrs[i].AddressWithPrefix
 			break
 		}
@@ -193,14 +193,14 @@ func TestApplyPushReplyInstallsIPv6Address(t *testing.T) {
 	if v6 == nil {
 		t.Fatalf("v6 address not installed; got addrs=%v", addrs)
 	}
-	if v6.PrefixLen != 64 {
-		t.Errorf("v6 PrefixLen = %d, want 64", v6.PrefixLen)
+	if v6.Bits() != 64 {
+		t.Errorf("v6 PrefixLen = %d, want 64", v6.Bits())
 	}
 
 	// Default v6 route must exist with gateway = RemoteIP6.
 	var sawDefault6 bool
 	for _, r := range n.stack.GetRouteTable() {
-		if r.Destination.Prefix() == 0 && r.Destination.ID().Len() == 16 {
+		if r.Destination.Bits() == 0 && r.Destination.Addr().Is6() {
 			if r.Gateway.String() == "fe80::1" {
 				sawDefault6 = true
 			}
@@ -269,7 +269,7 @@ func TestApplyPushReplyIdempotent(t *testing.T) {
 	addrs := n.stack.NICInfo()[nicID].ProtocolAddresses
 	count := 0
 	for _, a := range addrs {
-		if a.AddressWithPrefix.Address.String() == "10.0.0.5" {
+		if a.AddressWithPrefix.Addr().String() == "10.0.0.5" {
 			count++
 		}
 	}
@@ -308,7 +308,7 @@ func TestApplyConfigPrefixChange(t *testing.T) {
 	var v4 *tcpip.AddressWithPrefix
 	count := 0
 	for i, a := range addrs {
-		if a.AddressWithPrefix.Address.String() == "10.0.0.5" {
+		if a.AddressWithPrefix.Addr().String() == "10.0.0.5" {
 			v4 = &addrs[i].AddressWithPrefix
 			count++
 		}
@@ -319,8 +319,8 @@ func TestApplyConfigPrefixChange(t *testing.T) {
 	if count != 1 {
 		t.Fatalf("10.0.0.5 registered %d times, want 1 (stale prefix not cleaned up)", count)
 	}
-	if v4.PrefixLen != 16 {
-		t.Fatalf("v4 PrefixLen = %d, want 16 — mask /24→/16 not applied on same-IP reconnect", v4.PrefixLen)
+	if v4.Bits() != 16 {
+		t.Fatalf("v4 PrefixLen = %d, want 16 — mask /24→/16 not applied on same-IP reconnect", v4.Bits())
 	}
 }
 

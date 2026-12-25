@@ -1039,10 +1039,10 @@ func normalizePrefixes(ps []netip.Prefix) []netip.Prefix {
 // local address on the NIC, so applyConfig can drop routes for a family whose
 // address failed to install rather than blackhole its egress.
 func routeFamilyInstalled(r tcpip.Route, haveV4, haveV6 bool) bool {
-	switch r.Destination.ID().Len() {
-	case 4:
+	switch r.Destination.Addr().BitLen() {
+	case 32:
 		return haveV4
-	case 16:
+	case 128:
 		return haveV6
 	default:
 		return true
@@ -1082,11 +1082,8 @@ func (n *Net) syncFamily(proto tcpip.NetworkProtocolNumber, have netip.Addr, hav
 	}
 
 	addrProto := tcpip.ProtocolAddress{
-		Protocol: proto,
-		AddressWithPrefix: tcpip.AddressWithPrefix{
-			Address:   tcpip.AddrFromSlice(want.AsSlice()),
-			PrefixLen: wantPrefix,
-		},
+		Protocol:          proto,
+		AddressWithPrefix: netip.PrefixFrom(tcpip.AddrFromSlice(want.AsSlice()), wantPrefix),
 	}
 	if addErr := n.stack.AddProtocolAddress(nicID, addrProto, stack.AddressProperties{}); addErr != nil {
 		err := fmt.Errorf("AddProtocolAddress: %s", addErr)
@@ -1762,19 +1759,14 @@ func maskPrefixLen(a netip.Addr) int {
 }
 
 // tcpipSubnetFromPrefix converts a netip.Prefix into a tcpip.Subnet. It masks
-// off any host bits via Prefix.Masked so the resulting subnet is canonical,
-// and lets AddressWithPrefix.Subnet build the gVisor value (AddrFromSlice
-// picks the 4- or 16-byte address form from the slice length). An error is
-// returned only for an unsupported address family.
+// off any host bits via Prefix.Masked so the resulting subnet is canonical
+// (tcpip.Subnet is a netip.Prefix). An error is returned only for an
+// unsupported address family.
 func tcpipSubnetFromPrefix(p netip.Prefix) (tcpip.Subnet, error) {
 	masked := p.Masked()
 	addr := masked.Addr()
 	if !addr.Is4() && !addr.Is6() {
 		return tcpip.Subnet{}, fmt.Errorf("netstack: unsupported address family in prefix %s", p)
 	}
-	awp := tcpip.AddressWithPrefix{
-		Address:   tcpip.AddrFromSlice(addr.AsSlice()),
-		PrefixLen: masked.Bits(),
-	}
-	return awp.Subnet(), nil
+	return masked, nil
 }

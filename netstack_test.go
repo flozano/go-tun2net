@@ -430,13 +430,13 @@ func TestSubnetFromPrefix(t *testing.T) {
 	if err != nil {
 		t.Fatalf("subnet: %v", err)
 	}
-	id := subnet.ID()
+	id := subnet.Addr()
 	addrBytes := id.AsSlice()
 	if !bytes.Equal(addrBytes, []byte{10, 8, 0, 0}) {
 		t.Fatalf("got id %v, want 10.8.0.0", addrBytes)
 	}
-	if subnet.Prefix() != 24 {
-		t.Fatalf("prefix=%d, want 24", subnet.Prefix())
+	if subnet.Bits() != 24 {
+		t.Fatalf("prefix=%d, want 24", subnet.Bits())
 	}
 }
 
@@ -454,7 +454,7 @@ func TestBuildRoutesIPv6Only(t *testing.T) {
 	routes := buildRoutes(pr)
 	var sawV6Default bool
 	for _, r := range routes {
-		if r.Destination.Equal(header.IPv6EmptySubnet) {
+		if r.Destination == header.IPv6EmptySubnet {
 			sawV6Default = true
 		}
 	}
